@@ -196,7 +196,7 @@ function fieldWrap(name, meta) {
   }
   const options = name === 'brands' ? brands.map(b => ({id: b.id, label: b.name}))
     : (meta.options || []);
-  if (!options.length && name !== 'place_city') return null;
+  if (!options.length && name !== CITY_KEY[section]) return null;
   wrap.append(el('label', {text: label}));
   const select = el('select');
   select.append(el('option', {value: '', text: name === 'place_city' ? '— выбери область —' : '— не выбрано —'}));
