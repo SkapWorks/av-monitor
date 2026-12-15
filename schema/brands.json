@@ -1,0 +1,182 @@
+[
+ {
+  "name": "Audi",
+  "slug": "audi",
+  "count": 5568,
+  "id": 6
+ },
+ {
+  "name": "BMW",
+  "slug": "bmw",
+  "count": 8126,
+  "id": 8
+ },
+ {
+  "name": "Buick",
+  "slug": "buick",
+  "count": 878,
+  "id": 1506
+ },
+ {
+  "name": "Chevrolet",
+  "slug": "chevrolet",
+  "count": 3496,
+  "id": 41
+ },
+ {
+  "name": "Chrysler",
+  "slug": "chrysler",
+  "count": 539,
+  "id": 42
+ },
+ {
+  "name": "Citroen",
+  "slug": "citroen",
+  "count": 4715,
+  "id": 43
+ },
+ {
+  "name": "Dodge",
+  "slug": "dodge",
+  "count": 443,
+  "id": 45
+ },
+ {
+  "name": "Fiat",
+  "slug": "fiat",
+  "count": 997,
+  "id": 301
+ },
+ {
+  "name": "Ford",
+  "slug": "ford",
+  "count": 6214,
+  "id": 330
+ },
+ {
+  "name": "Geely",
+  "slug": "geely",
+  "count": 1900,
+  "id": 2012
+ },
+ {
+  "name": "GMC",
+  "slug": "gmc",
+  "count": 739,
+  "id": 372
+ },
+ {
+  "name": "Honda",
+  "slug": "honda",
+  "count": 1530,
+  "id": 383
+ },
+ {
+  "name": "Hyundai",
+  "slug": "hyundai",
+  "count": 2842,
+  "id": 433
+ },
+ {
+  "name": "Kia",
+  "slug": "kia",
+  "count": 2754,
+  "id": 545
+ },
+ {
+  "name": "Lada (ВАЗ)",
+  "slug": "lada-vaz",
+  "count": 1797,
+  "id": 1279
+ },
+ {
+  "name": "Land Rover",
+  "slug": "land-rover",
+  "count": 616,
+  "id": 584
+ },
+ {
+  "name": "Lexus",
+  "slug": "lexus",
+  "count": 501,
+  "id": 589
+ },
+ {
+  "name": "Mazda",
+  "slug": "mazda",
+  "count": 2043,
+  "id": 634
+ },
+ {
+  "name": "Mercedes-Benz",
+  "slug": "mercedes-benz",
+  "count": 4490,
+  "id": 683
+ },
+ {
+  "name": "Mitsubishi",
+  "slug": "mitsubishi",
+  "count": 1268,
+  "id": 834
+ },
+ {
+  "name": "Nissan",
+  "slug": "nissan",
+  "count": 3760,
+  "id": 892
+ },
+ {
+  "name": "Opel",
+  "slug": "opel",
+  "count": 6934,
+  "id": 966
+ },
+ {
+  "name": "Peugeot",
+  "slug": "peugeot",
+  "count": 7966,
+  "id": 989
+ },
+ {
+  "name": "Renault",
+  "slug": "renault",
+  "count": 6672,
+  "id": 1039
+ },
+ {
+  "name": "Skoda",
+  "slug": "skoda",
+  "count": 1665,
+  "id": 1126
+ },
+ {
+  "name": "Subaru",
+  "slug": "subaru",
+  "count": 396,
+  "id": 1136
+ },
+ {
+  "name": "Tesla",
+  "slug": "tesla",
+  "count": 648,
+  "id": 2521
+ },
+ {
+  "name": "Toyota",
+  "slug": "toyota",
+  "count": 3071,
+  "id": 1181
+ },
+ {
+  "name": "Volkswagen",
+  "slug": "volkswagen",
+  "count": 10246,
+  "id": 1216
+ },
+ {
+  "name": "Volvo",
+  "slug": "volvo",
+  "count": 2528,
+  "id": 1238
+ }
+]

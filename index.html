@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Av Analyzer</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    --bg: #12151b; --panel: #1b2029; --line: #2a313d; --text: #eef1f6;
+    --muted: #8d97a8; --accent: #3ea6ff; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding-bottom: 110px;
+  }
+  .tabs {
+    position: sticky; top: 0; z-index: 5; display: flex; gap: 4px;
+    background: var(--bg); padding: 10px 12px 0; border-bottom: 1px solid var(--line);
+  }
+  .tab {
+    flex: 1; padding: 11px 8px 12px; border: none; background: none; color: var(--muted);
+    font-size: 15px; font-weight: 600; cursor: pointer;
+    border-bottom: 3px solid transparent; border-radius: 10px 10px 0 0;
+  }
+  .tab.on { color: var(--text); border-bottom-color: var(--accent); background: var(--panel); }
+  .wrap { padding: 14px 12px 0; }
+  .field { margin-bottom: 10px; }
+  .field > label { display: block; font-size: 13px; color: var(--muted); margin: 0 2px 5px; }
+  select, input[type="text"], input[type="number"] {
+    width: 100%; padding: 12px; border-radius: var(--radius); border: 1px solid var(--line);
+    background: var(--panel); color: var(--text); font-size: 15px; outline: none;
+  }
+  select:focus, input:focus { border-color: var(--accent); }
+  .range { display: flex; gap: 8px; }
+  .range input { flex: 1; }
+  .price-row { display: flex; gap: 8px; }
+  .price-row .range { flex: 3; }
+  .price-row select { flex: 1; min-width: 92px; }
+  .checks { display: flex; flex-wrap: wrap; gap: 8px; }
+  .check {
+    display: flex; align-items: center; gap: 8px; padding: 10px 12px; flex: 1 1 46%;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    cursor: pointer; user-select: none;
+  }
+  .check input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .more-btn {
+    width: 100%; padding: 13px; margin: 6px 0 4px; border-radius: var(--radius);
+    border: 1px dashed var(--line); background: none; color: var(--accent);
+    font-size: 15px; font-weight: 600; cursor: pointer;
+  }
+  .hidden { display: none; }
+  .footer {
+    position: fixed; left: 0; right: 0; bottom: 0; padding: 12px;
+    background: linear-gradient(180deg, transparent, var(--bg) 32%);
+  }
+  .footer-row { display: flex; gap: 8px; margin-bottom: 8px; }
+  .reset {
+    padding: 13px 16px; border-radius: var(--radius); border: 1px solid var(--line);
+    background: var(--panel); color: var(--muted); font-size: 14px; cursor: pointer;
+  }
+  .go {
+    flex: 1; padding: 15px; border: none; border-radius: var(--radius);
+    background: var(--accent); color: #07121f; font-size: 16px; font-weight: 700; cursor: pointer;
+  }
+  .go:disabled { background: var(--line); color: var(--muted); cursor: default; }
+  .hint { font-size: 12px; color: var(--muted); margin: 6px 2px 0; }
+  .empty { padding: 24px 12px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+
+<div class="tabs">
+  <button class="tab on" data-section="auto">🚗 Авто</button>
+  <button class="tab" data-section="parts">🔧 Запчасти</button>
+</div>
+
+<div class="wrap" id="form"></div>
+
+<div class="footer">
+  <div class="footer-row">
+    <button class="reset" id="reset">Сбросить</button>
+    <button class="go" id="go" disabled>Показать объявления</button>
+  </div>
+  <div class="hint" id="hint">Выбери параметры — можно один или несколько</div>
+</div>
+
+<script>
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); }
+
+// Главные поля — видны сразу. Остальные — за кнопкой «Все параметры».
+const MAIN = ['description', 'brands', 'year', 'price_byn', 'transmission_type',
+  'body_type', 'engine_type', 'median_price_range_type', 'place_region',
+  'category_type', 'part_category', 'part_body_type'];
+const RANGES = ['year', 'price_byn', 'price_usd', 'engine_capacity', 'engine_power_hp',
+  'mileage_km', 'ground_clearance', 'engine_endurance',
+  'mixed_driving_fuel_consumption_per_100_km'];
+const FLAGS = ['video_url', 'has_photo360', 'has_exchange', 'vin_indicated', 'in_stock'];
+const TEXTS = ['description', 'part_original_number', 'vendor_code'];
+const SKIP = ['price_compound_on_filter_form', 'price_compound', 'part_brand_item_compound',
+  'price_usd'];
+const LABELS = {
+  brands: 'Марка', seller_type: 'Продавец', category_type: 'Раздел запчастей',
+  price_byn: 'Цена', price_currency: 'Валюта', place_city: 'Город',
+  median_price_range_type: 'Оценка цены площадкой',
+};
+
+let schemas = {};
+let brands = [];
+let models = {};
+let cities = {};
+let section = 'auto';
+let expanded = false;
+const state = {auto: {}, parts: {}};
+
+function el(tag, attrs = {}, children = []) {
+  const node = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') node.className = v;
+    else if (k === 'text') node.textContent = v;
+    else node.setAttribute(k, v);
+  }
+  for (const child of [].concat(children)) node.append(child);
+  return node;
+}
+
+function setValue(key, value) {
+  if (value === '' || value === false) delete state[section][key];
+  else state[section][key] = value;
+  updateFooter();
+}
+
+function fieldWrap(name, meta) {
+  const wrap = el('div', {class: 'field'});
+  const label = meta.label || LABELS[name] || name;
+
+  if (name === 'price_byn') {
+    wrap.append(el('label', {text: label}));
+    const row = el('div', {class: 'price-row'});
+    const range = el('div', {class: 'range'});
+    const from = el('input', {type: 'number', placeholder: 'от', inputmode: 'numeric'});
+    const to = el('input', {type: 'number', placeholder: 'до', inputmode: 'numeric'});
+    from.addEventListener('input', () => setValue('price_from', from.value));
+    to.addEventListener('input', () => setValue('price_to', to.value));
+    range.append(from, to);
+    const currency = el('select');
+    for (const opt of (schemas[section].fields.price_currency?.options || [])) {
+      currency.append(el('option', {value: String(opt.id), text: opt.label}));
+    }
+    currency.addEventListener('change', () => setValue('price_currency', currency.value));
+    row.append(range, currency);
+    wrap.append(row);
+    return wrap;
+  }
+  if (RANGES.includes(name)) {
+    wrap.append(el('label', {text: label}));
+    const range = el('div', {class: 'range'});
+    const from = el('input', {type: 'number', placeholder: 'от', inputmode: 'numeric'});
+    const to = el('input', {type: 'number', placeholder: 'до', inputmode: 'numeric'});
+    from.addEventListener('input', () => setValue(name + '_from', from.value));
+    to.addEventListener('input', () => setValue(name + '_to', to.value));
+    range.append(from, to);
+    wrap.append(range);
+    return wrap;
+  }
+  if (FLAGS.includes(name)) {
+    const box = el('label', {class: 'check'});
+    const input = el('input', {type: 'checkbox'});
+    input.addEventListener('change', () => setValue(name, input.checked));
+    box.append(input, el('span', {text: label}));
+    wrap.append(box);
+    return wrap;
+  }
+  if (TEXTS.includes(name)) {
+    wrap.append(el('label', {text: label}));
+    const input = el('input', {type: 'text', placeholder: 'Например, «скидка» или «продам срочно»'});
+    input.addEventListener('input', () => setValue(name, input.value));
+    wrap.append(input);
+    return wrap;
+  }
+  const options = name === 'brands' ? brands.map(b => ({id: b.id, label: b.name}))
+    : (meta.options || []);
+  if (!options.length && name !== 'place_city') return null;
+  wrap.append(el('label', {text: label}));
+  const select = el('select');
+  select.append(el('option', {value: '', text: name === 'place_city' ? '— выбери область —' : '— не выбрано —'}));
+  for (const opt of options) select.append(el('option', {value: String(opt.id), text: opt.label}));
+  select.addEventListener('change', () => {
+    setValue(name, select.value);
+    if (name === 'place_region') fillCities();
+    if (name === 'brands') fillModels();
+  });
+  if (name === 'brands') wrap.dataset.field = 'brands';
+  if (name === 'place_city') select.id = 'city-select';
+  wrap.append(select);
+  return wrap;
+}
+
+// Города подгружаются из справочника по выбранной области.
+function fillCities() {
+  const select = document.getElementById('city-select');
+  const wrap = document.getElementById('city-field');
+  if (!select || !wrap) return;
+  const regionId = state[section].place_region;
+  const list = (cities[regionId] || {}).cities || [];
+  select.textContent = '';
+  select.append(el('option', {value: '', text: regionId ? '— не выбрано —' : '— сначала выбери область —'}));
+  for (const c of list) select.append(el('option', {value: String(c.id), text: c.label}));
+  select.disabled = !regionId;
+  if (!regionId) delete state[section].place_city;
+  wrap.classList.toggle('hidden', !regionId);
+}
+
+// Модели подгружаются из справочника по выбранной марке.
+function modelField() {
+  const wrap = el('div', {class: 'field', id: 'model-field'});
+  wrap.append(el('label', {text: 'Модель'}));
+  const select = el('select', {id: 'model-select'});
+  select.addEventListener('change', () => setValue('model', select.value));
+  wrap.append(select);
+  fillModels();
+  return wrap;
+}
+
+function fillModels() {
+  const select = document.getElementById('model-select');
+  const wrap = document.getElementById('model-field');
+  if (!select || !wrap) return;
+  const brandId = state[section].brands;
+  const list = (models[brandId] || {}).models || [];
+  select.textContent = '';
+  select.append(el('option', {value: '', text: brandId ? '— не выбрано —' : '— сначала выбери марку —'}));
+  for (const m of list) {
+    select.append(el('option', {value: String(m.id), text: `${m.name} — ${m.count.toLocaleString('ru')}`}));
+  }
+  select.disabled = !brandId;
+  if (!brandId) delete state[section].model;
+}
+
+function toggleCity() {
+  const city = document.getElementById('city-field');
+  if (city) city.classList.toggle('hidden', !state[section].place_region);
+}
+
+function updateFooter() {
+  const filled = Object.keys(state[section]).length;
+  const brand = state[section].brands;
+  const brandInfo = brand ? brands.find(b => String(b.id) === String(brand)) : null;
+  document.getElementById('hint').textContent = filled
+    ? `Выбрано параметров: ${filled}` + (brandInfo ? ` · у марки ${brandInfo.count.toLocaleString('ru')} объявлений` : '')
+    : 'Выбери параметры — можно один или несколько';
+  document.getElementById('go').disabled = filled === 0;
+}
+
+function render() {
+  const root = document.getElementById('form');
+  root.textContent = '';
+  const schema = schemas[section];
+  if (!schema) {
+    root.append(el('div', {class: 'empty', text: 'Справочник загружается…'}));
+    return;
+  }
+  const main = el('div');
+  const rest = el('div', {class: 'hidden'});
+  const seen = new Set();
+  for (const block of schema.layout) {
+    for (const row of block.rows) {
+      for (const group of row.groups) {
+        for (const raw of group.properties) {
+          // у авто цена зовётся price_compound_on_filter_form, у запчастей — price_compound
+          const prop = raw.startsWith('price_compound') ? 'price_byn' : raw;
+          if (seen.has(prop) || SKIP.includes(prop)) continue;
+          const meta = schema.fields[prop];
+          if (!meta) continue;
+          seen.add(prop);
+          const node = fieldWrap(prop, meta);
+          if (!node) continue;
+          if (prop === 'place_city') node.id = 'city-field';
+          (MAIN.includes(prop) ? main : rest).append(node);
+        }
+      }
+    }
+  }
+  root.append(main);
+  const brandNode = main.querySelector('[data-field="brands"]');
+  if (brandNode && section === 'auto') brandNode.after(modelField());
+  // поиск по словам — первым полем, до марки и цены
+  if (schema.fields.description) {
+    const search = fieldWrap('description', schema.fields.description);
+    if (search) {
+      main.removeChild([...main.children].find(n => n.querySelector
+        && n.querySelector('input[type="text"]')) || main.firstChild);
+      main.prepend(search);
+    }
+  }
+  if (rest.children.length) {
+    const more = el('button', {class: 'more-btn', text: 'Все параметры'});
+    more.addEventListener('click', () => {
+      expanded = !expanded;
+      rest.classList.toggle('hidden', !expanded);
+      more.textContent = expanded ? 'Свернуть параметры' : 'Все параметры';
+    });
+    root.append(more, rest);
+  }
+  fillCities();
+  updateFooter();
+}
+
+function switchSection(next) {
+  section = next;
+  expanded = false;
+  for (const tab of document.querySelectorAll('.tab')) {
+    tab.classList.toggle('on', tab.dataset.section === next);
+  }
+  render();
+}
+
+for (const tab of document.querySelectorAll('.tab')) {
+  tab.addEventListener('click', () => switchSection(tab.dataset.section));
+}
+
+document.getElementById('reset').addEventListener('click', () => {
+  state[section] = {};
+  expanded = false;
+  render();
+});
+
+document.getElementById('go').addEventListener('click', () => {
+  const payload = {section, filters: state[section]};
+  if (tg) tg.sendData(JSON.stringify(payload));
+  else alert(JSON.stringify(payload));
+});
+
+async function load() {
+  const [auto, parts, brandsJson, modelsJson, citiesJson] = await Promise.all([
+    fetch('schema/auto.json').then(r => r.json()),
+    fetch('schema/parts.json').then(r => r.json()),
+    fetch('schema/brands.json').then(r => r.json()),
+    fetch('schema/models.json').then(r => r.json()),
+    fetch('schema/cities.json').then(r => r.json()),
+  ]);
+  schemas = {auto, parts};
+  brands = brandsJson;
+  models = modelsJson;
+  cities = citiesJson;
+  render();
+}
+
+load().catch(() => {
+  document.getElementById('form').innerHTML =
+    '<div class="empty">Не удалось загрузить справочник фильтров</div>';
+});
+</script>
+</body>
+</html>
