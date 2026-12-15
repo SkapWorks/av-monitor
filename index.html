@@ -151,6 +151,12 @@ function fieldWrap(name, meta) {
       currency.append(el('option', {value: String(opt.id), text: opt.label}));
     }
     currency.addEventListener('change', () => setValue('price_currency', currency.value));
+    // по умолчанию — BYN, как и договаривались
+    const byn = [...currency.options].find(o => o.textContent === 'BYN');
+    if (byn) {
+      currency.value = byn.value;
+      setValue('price_currency', byn.value);
+    }
     row.append(range, currency);
     wrap.append(row);
     return wrap;
