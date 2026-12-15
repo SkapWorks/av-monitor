@@ -34,6 +34,10 @@
     background: var(--panel); color: var(--text); font-size: 15px; outline: none;
   }
   select:focus, input:focus { border-color: var(--accent); }
+  /* неактивное поле: приглушено, но на месте — как на av.by */
+  select:disabled, input:disabled {
+    opacity: .45; cursor: not-allowed; background: #161a21; color: var(--muted);
+  }
   .range { display: flex; gap: 8px; }
   .range input { flex: 1; }
   .price-row { display: flex; gap: 8px; }
@@ -93,8 +97,11 @@ if (tg) { tg.ready(); tg.expand(); }
 
 // Главные поля — видны сразу. Остальные — за кнопкой «Все параметры».
 const MAIN = ['description', 'brands', 'year', 'price_byn', 'transmission_type',
-  'body_type', 'engine_type', 'median_price_range_type', 'place_region',
-  'category_type', 'part_category', 'part_body_type'];
+  'body_type', 'engine_type', 'median_price_range_type', 'place_region', 'place_city',
+  'region', 'city', 'category_type', 'part_category', 'part_body_type'];
+// у авто и запчастей область и город называются по-разному
+const REGION_KEY = {auto: 'place_region', parts: 'region'};
+const CITY_KEY = {auto: 'place_city', parts: 'city'};
 const RANGES = ['year', 'price_byn', 'price_usd', 'engine_capacity', 'engine_power_hp',
   'mileage_km', 'ground_clearance', 'engine_endurance',
   'mixed_driving_fuel_consumption_per_100_km'];
@@ -196,28 +203,28 @@ function fieldWrap(name, meta) {
   for (const opt of options) select.append(el('option', {value: String(opt.id), text: opt.label}));
   select.addEventListener('change', () => {
     setValue(name, select.value);
-    if (name === 'place_region') fillCities();
+    if (name === REGION_KEY[section]) fillCities();
     if (name === 'brands') fillModels();
   });
   if (name === 'brands') wrap.dataset.field = 'brands';
-  if (name === 'place_city') select.id = 'city-select';
+  if (name === CITY_KEY[section]) select.id = 'city-select';
   wrap.append(select);
   return wrap;
 }
 
-// Города подгружаются из справочника по выбранной области.
+// Города подгружаются из справочника по выбранной области. Поле всегда на
+// месте: пока область не выбрана, оно неактивно и приглушено.
 function fillCities() {
   const select = document.getElementById('city-select');
-  const wrap = document.getElementById('city-field');
-  if (!select || !wrap) return;
-  const regionId = state[section].place_region;
+  if (!select) return;
+  const cityKey = CITY_KEY[section];
+  const regionId = state[section][REGION_KEY[section]];
   const list = (cities[regionId] || {}).cities || [];
   select.textContent = '';
   select.append(el('option', {value: '', text: regionId ? '— не выбрано —' : '— сначала выбери область —'}));
   for (const c of list) select.append(el('option', {value: String(c.id), text: c.label}));
   select.disabled = !regionId;
-  if (!regionId) delete state[section].place_city;
-  wrap.classList.toggle('hidden', !regionId);
+  if (!regionId) delete state[section][cityKey];
 }
 
 // Модели подгружаются из справочника по выбранной марке.
@@ -284,7 +291,7 @@ function render() {
           seen.add(prop);
           const node = fieldWrap(prop, meta);
           if (!node) continue;
-          if (prop === 'place_city') node.id = 'city-field';
+          if (prop === CITY_KEY[section]) node.id = 'city-field';
           (MAIN.includes(prop) ? main : rest).append(node);
         }
       }
