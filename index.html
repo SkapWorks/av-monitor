@@ -312,6 +312,7 @@ function render() {
 function switchSection(next) {
   section = next;
   expanded = false;
+  try { localStorage.setItem('av_section', next); } catch (e) {}
   for (const tab of document.querySelectorAll('.tab')) {
     tab.classList.toggle('on', tab.dataset.section === next);
   }
@@ -346,7 +347,10 @@ async function load() {
   brands = brandsJson;
   models = modelsJson;
   cities = citiesJson;
-  render();
+  // открываем ту вкладку, которой пользовались в прошлый раз
+  let start = 'auto';
+  try { start = localStorage.getItem('av_section') || 'auto'; } catch (e) {}
+  switchSection(start === 'parts' ? 'parts' : 'auto');
 }
 
 load().catch(() => {
