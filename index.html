@@ -449,9 +449,13 @@ document.getElementById('go').addEventListener('click', () => {
     // машину фильтр запчастей принимает идентификаторами дерева каталога
     const brand = partsCars[filters.car_brand];
     filters.part_brand = filters.car_brand;
-    if (filters.car_model) {
-      const model = brand.models.find(m => m.slug === filters.car_model);
-      if (model) filters.part_model = model.id;
+    const model = filters.car_model
+      ? brand.models.find(m => m.slug === filters.car_model) : null;
+    if (model) filters.part_model = model.id;
+    if (model && filters.car_generation) {
+      // идентификатор есть не у всех поколений: без него фильтр не сузить
+      const gen = (model.generations || []).find(g => g.slug === filters.car_generation);
+      if (gen && gen.id) filters.part_generation = gen.id;
     }
     delete filters.car_brand;
     delete filters.car_model;
