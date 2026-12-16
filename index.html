@@ -145,7 +145,25 @@ function el(tag, attrs = {}, children = []) {
 function setValue(key, value) {
   if (value === '' || value === false) delete state[section][key];
   else state[section][key] = value;
+  saveState();
   updateFooter();
+}
+
+// Фильтр переживает закрытие приложения: человек собрал его один раз
+// и возвращается к тому же набору. Сбросить — единственный способ очистить.
+function saveState() {
+  try { localStorage.setItem('av_filters', JSON.stringify(state)); } catch (e) {}
+}
+
+function loadState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('av_filters') || 'null');
+    if (saved && typeof saved === 'object') {
+      for (const key of ['auto', 'parts']) {
+        if (saved[key] && typeof saved[key] === 'object') state[key] = saved[key];
+      }
+    }
+  } catch (e) {}
 }
 
 function fieldWrap(name, meta) {
@@ -160,6 +178,8 @@ function fieldWrap(name, meta) {
     const to = el('input', {type: 'number', placeholder: 'до', inputmode: 'numeric'});
     from.addEventListener('input', () => setValue('price_from', from.value));
     to.addEventListener('input', () => setValue('price_to', to.value));
+    from.value = state[section].price_from || '';
+    to.value = state[section].price_to || '';
     range.append(from, to);
     const currency = el('select');
     for (const opt of (schemas[section].fields.price_currency?.options || [])) {
@@ -183,6 +203,8 @@ function fieldWrap(name, meta) {
     const to = el('input', {type: 'number', placeholder: 'до', inputmode: 'numeric'});
     from.addEventListener('input', () => setValue(name + '_from', from.value));
     to.addEventListener('input', () => setValue(name + '_to', to.value));
+    from.value = state[section][name + '_from'] || '';
+    to.value = state[section][name + '_to'] || '';
     range.append(from, to);
     wrap.append(range);
     return wrap;
@@ -191,6 +213,7 @@ function fieldWrap(name, meta) {
     const box = el('label', {class: 'check'});
     const input = el('input', {type: 'checkbox'});
     input.addEventListener('change', () => setValue(name, input.checked));
+    input.checked = !!state[section][name];
     box.append(input, el('span', {text: label}));
     wrap.append(box);
     return wrap;
@@ -199,6 +222,7 @@ function fieldWrap(name, meta) {
     wrap.append(el('label', {text: label}));
     const input = el('input', {type: 'text', placeholder: 'Например, «скидка» или «продам срочно»'});
     input.addEventListener('input', () => setValue(name, input.value));
+    input.value = state[section][name] || '';
     wrap.append(input);
     return wrap;
   }
@@ -216,6 +240,7 @@ function fieldWrap(name, meta) {
   });
   if (name === 'brands') wrap.dataset.field = 'brands';
   if (name === CITY_KEY[section]) select.id = 'city-select';
+  if (state[section][name] !== undefined) select.value = String(state[section][name]);
   wrap.append(select);
   return wrap;
 }
@@ -257,9 +282,11 @@ function carFields() {
   brand.addEventListener('change', () => {
     if (brand.value) state.parts.car_brand = brand.value;
     else delete state.parts.car_brand;
+    saveState();
     fillCarModels();
     updateFooter();
   });
+  if (state.parts.car_brand) brand.value = state.parts.car_brand;
   const brandWrap = el('div', {class: 'field'});
   brandWrap.append(el('label', {text: 'Марка машины'}), brand);
   const model = carSelect('car-model', 'Модель', '— сначала выбери марку —');
@@ -267,12 +294,14 @@ function carFields() {
   model.querySelector('select').addEventListener('change', (e) => {
     if (e.target.value) state.parts.car_model = e.target.value;
     else delete state.parts.car_model;
+    saveState();
     fillCarGenerations();
     updateFooter();
   });
   gen.querySelector('select').addEventListener('change', (e) => {
     if (e.target.value) state.parts.car_generation = e.target.value;
     else delete state.parts.car_generation;
+    saveState();
     updateFooter();
   });
   box.append(brandWrap, model, gen);
@@ -434,6 +463,7 @@ function render() {
   fillModels();
   fillGenerations();
   fillCities();
+  if (section === 'parts') fillCarModels();
   updateFooter();
 }
 
@@ -453,6 +483,7 @@ for (const tab of document.querySelectorAll('.tab')) {
 
 document.getElementById('reset').addEventListener('click', () => {
   state[section] = {};
+  saveState();
   expanded = false;
   render();
 });
@@ -501,6 +532,7 @@ async function load() {
   models = modelsJson;
   cities = citiesJson;
   partsCars = carsJson;
+  loadState();
   // открываем ту вкладку, которой пользовались в прошлый раз
   let start = 'auto';
   try { start = localStorage.getItem('av_section') || 'auto'; } catch (e) {}
