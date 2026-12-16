@@ -119,6 +119,7 @@ let schemas = {};
 let brands = [];
 let models = {};
 let cities = {};
+let partsCars = {};
 let section = 'auto';
 let expanded = false;
 const state = {auto: {}, parts: {}};
@@ -227,6 +228,76 @@ function fillCities() {
   if (!regionId) delete state[section][cityKey];
 }
 
+// ── Запчасти: марка, модель и поколение машины ───────────
+// Машина у запчастей — часть пути адреса, поэтому в фильтр уходит готовый слаг.
+function carSelect(id, label, placeholder) {
+  const wrap = el('div', {class: 'field'});
+  wrap.append(el('label', {text: label}));
+  const select = el('select', {id});
+  select.append(el('option', {value: '', text: placeholder}));
+  select.disabled = true;
+  wrap.append(select);
+  return wrap;
+}
+
+function carFields() {
+  const box = el('div');
+  const brand = el('select', {id: 'car-brand'});
+  brand.append(el('option', {value: '', text: '— не выбрано —'}));
+  for (const [id, b] of Object.entries(partsCars)) {
+    brand.append(el('option', {value: id, text: b.brand}));
+  }
+  brand.addEventListener('change', () => {
+    if (brand.value) state.parts.car_brand = brand.value;
+    else delete state.parts.car_brand;
+    fillCarModels();
+    updateFooter();
+  });
+  const brandWrap = el('div', {class: 'field'});
+  brandWrap.append(el('label', {text: 'Марка машины'}), brand);
+  const model = carSelect('car-model', 'Модель', '— сначала выбери марку —');
+  const gen = carSelect('car-generation', 'Поколение', '— сначала выбери модель —');
+  model.querySelector('select').addEventListener('change', (e) => {
+    if (e.target.value) state.parts.car_model = e.target.value;
+    else delete state.parts.car_model;
+    fillCarGenerations();
+    updateFooter();
+  });
+  gen.querySelector('select').addEventListener('change', (e) => {
+    if (e.target.value) state.parts.car_generation = e.target.value;
+    else delete state.parts.car_generation;
+    updateFooter();
+  });
+  box.append(brandWrap, model, gen);
+  return box;
+}
+
+function fillCarModels() {
+  const select = document.getElementById('car-model');
+  if (!select) return;
+  const brand = partsCars[state.parts.car_brand];
+  const models = brand ? brand.models : [];
+  select.textContent = '';
+  select.append(el('option', {value: '', text: brand ? '— не выбрано —' : '— сначала выбери марку —'}));
+  for (const m of models) select.append(el('option', {value: m.slug, text: m.name}));
+  select.disabled = !brand;
+  delete state.parts.car_model;
+  fillCarGenerations();
+}
+
+function fillCarGenerations() {
+  const select = document.getElementById('car-generation');
+  if (!select) return;
+  const brand = partsCars[state.parts.car_brand];
+  const model = brand ? brand.models.find(m => m.slug === state.parts.car_model) : null;
+  const gens = model ? (model.generations || []) : [];
+  select.textContent = '';
+  select.append(el('option', {value: '', text: model ? '— не выбрано —' : '— сначала выбери модель —'}));
+  for (const g of gens) select.append(el('option', {value: g.slug, text: g.name}));
+  select.disabled = !model;
+  delete state.parts.car_generation;
+}
+
 // Модели подгружаются из справочника по выбранной марке.
 function modelField() {
   const wrap = el('div', {class: 'field', id: 'model-field'});
@@ -300,6 +371,7 @@ function render() {
   root.append(main);
   const brandNode = main.querySelector('[data-field="brands"]');
   if (brandNode && section === 'auto') brandNode.after(modelField());
+  if (section === 'parts') main.prepend(carFields());
   // поиск по словам — первым полем, до марки и цены
   if (schema.fields.description) {
     const search = fieldWrap('description', schema.fields.description);
@@ -343,23 +415,36 @@ document.getElementById('reset').addEventListener('click', () => {
 });
 
 document.getElementById('go').addEventListener('click', () => {
-  const payload = {section, filters: state[section]};
+  const filters = {...state[section]};
+  if (section === 'parts' && filters.car_brand) {
+    const brand = partsCars[filters.car_brand];
+    const chain = [brand.slug];
+    if (filters.car_model) chain.push(filters.car_model);
+    if (filters.car_generation) chain.push(filters.car_generation);
+    filters.car = chain.join('_');
+    delete filters.car_brand;
+    delete filters.car_model;
+    delete filters.car_generation;
+  }
+  const payload = {section, filters};
   if (tg) tg.sendData(JSON.stringify(payload));
   else alert(JSON.stringify(payload));
 });
 
 async function load() {
-  const [auto, parts, brandsJson, modelsJson, citiesJson] = await Promise.all([
+  const [auto, parts, brandsJson, modelsJson, citiesJson, carsJson] = await Promise.all([
     fetch('schema/auto.json').then(r => r.json()),
     fetch('schema/parts.json').then(r => r.json()),
     fetch('schema/brands.json').then(r => r.json()),
     fetch('schema/models.json').then(r => r.json()),
     fetch('schema/cities.json').then(r => r.json()),
+    fetch('schema/parts_cars.json').then(r => r.json()),
   ]);
   schemas = {auto, parts};
   brands = brandsJson;
   models = modelsJson;
   cities = citiesJson;
+  partsCars = carsJson;
   // открываем ту вкладку, которой пользовались в прошлый раз
   let start = 'auto';
   try { start = localStorage.getItem('av_section') || 'auto'; } catch (e) {}
