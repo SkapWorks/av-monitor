@@ -446,11 +446,13 @@ document.getElementById('reset').addEventListener('click', () => {
 document.getElementById('go').addEventListener('click', () => {
   const filters = {...state[section]};
   if (section === 'parts' && filters.car_brand) {
+    // машину фильтр запчастей принимает идентификаторами дерева каталога
     const brand = partsCars[filters.car_brand];
-    const chain = [brand.slug];
-    if (filters.car_model) chain.push(filters.car_model);
-    if (filters.car_generation) chain.push(filters.car_generation);
-    filters.car = chain.join('_');
+    filters.part_brand = filters.car_brand;
+    if (filters.car_model) {
+      const model = brand.models.find(m => m.slug === filters.car_model);
+      if (model) filters.part_model = model.id;
+    }
     delete filters.car_brand;
     delete filters.car_model;
     delete filters.car_generation;
