@@ -366,7 +366,9 @@ function toggleCity() {
 }
 
 function updateFooter() {
-  const filled = Object.keys(state[section]).length;
+  // Валюта по умолчанию не считается выбором: с ней одной запускать нечего.
+  const keys = Object.keys(state[section]).filter(k => k !== 'price_currency');
+  const filled = keys.length;
   const brand = state[section].brands;
   const brandInfo = brand ? brands.find(b => String(b.id) === String(brand)) : null;
   document.getElementById('hint').textContent = filled
