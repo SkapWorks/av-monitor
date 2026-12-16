@@ -290,11 +290,15 @@ function fillCarGenerations() {
   if (!select) return;
   const brand = partsCars[state.parts.car_brand];
   const model = brand ? brand.models.find(m => m.slug === state.parts.car_model) : null;
-  const gens = model ? (model.generations || []) : [];
+  // Показываем только поколения с идентификатором: без него фильтр их не примет,
+  // а человек решит, что выдача отфильтрована.
+  const gens = model ? (model.generations || []).filter(g => g.id) : [];
   select.textContent = '';
-  select.append(el('option', {value: '', text: model ? '— не выбрано —' : '— сначала выбери модель —'}));
+  let hint = '— сначала выбери модель —';
+  if (model) hint = gens.length ? '— не выбрано —' : '— у модели нет поколений в фильтре —';
+  select.append(el('option', {value: '', text: hint}));
   for (const g of gens) select.append(el('option', {value: g.slug, text: g.name}));
-  select.disabled = !model;
+  select.disabled = !model || !gens.length;
   delete state.parts.car_generation;
 }
 
