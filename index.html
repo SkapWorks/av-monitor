@@ -303,10 +303,36 @@ function modelField() {
   const wrap = el('div', {class: 'field', id: 'model-field'});
   wrap.append(el('label', {text: 'Модель'}));
   const select = el('select', {id: 'model-select'});
-  select.addEventListener('change', () => setValue('model', select.value));
+  select.addEventListener('change', () => {
+    setValue('model', select.value);
+    fillGenerations();
+  });
   wrap.append(select);
   fillModels();
   return wrap;
+}
+
+// Поколения подгружаются из справочника по выбранной модели.
+function generationField() {
+  const wrap = el('div', {class: 'field', id: 'generation-field'});
+  wrap.append(el('label', {text: 'Поколение'}));
+  const select = el('select', {id: 'generation-select'});
+  select.addEventListener('change', () => setValue('generation', select.value));
+  wrap.append(select);
+  return wrap;
+}
+
+function fillGenerations() {
+  const select = document.getElementById('generation-select');
+  if (!select) return;
+  const brand = models[state[section].brands];
+  const model = brand ? brand.models.find(m => String(m.id) === String(state[section].model)) : null;
+  const gens = model ? (model.generations || []) : [];
+  select.textContent = '';
+  select.append(el('option', {value: '', text: model ? '— не выбрано —' : '— сначала выбери модель —'}));
+  for (const g of gens) select.append(el('option', {value: String(g.id), text: g.name}));
+  select.disabled = !model;
+  if (!model) delete state[section].generation;
 }
 
 function fillModels() {
@@ -370,7 +396,7 @@ function render() {
   }
   root.append(main);
   const brandNode = main.querySelector('[data-field="brands"]');
-  if (brandNode && section === 'auto') brandNode.after(modelField());
+  if (brandNode && section === 'auto') brandNode.after(modelField(), generationField());
   if (section === 'parts') main.prepend(carFields());
   // поиск по словам — первым полем, до марки и цены
   if (schema.fields.description) {
@@ -391,6 +417,7 @@ function render() {
     root.append(more, rest);
   }
   fillCities();
+  fillGenerations();
   updateFooter();
 }
 
