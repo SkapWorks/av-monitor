@@ -70,6 +70,8 @@
     background: var(--accent); color: #07121f; font-size: 16px; font-weight: 700; cursor: pointer;
   }
   .go:disabled { background: var(--line); color: var(--muted); cursor: default; }
+  .go.alt { background: none; color: var(--accent); border: 1px solid var(--accent); }
+  .go.alt:disabled { background: none; color: var(--muted); border-color: var(--line); }
   .hint { font-size: 12px; color: var(--muted); margin: 6px 2px 0; }
   .empty { padding: 24px 12px; color: var(--muted); text-align: center; }
 </style>
@@ -86,7 +88,8 @@
 <div class="footer">
   <div class="footer-row">
     <button class="reset" id="reset">Сбросить</button>
-    <button class="go" id="go" disabled>Показать объявления</button>
+    <button class="go" id="go" disabled>📊 Анализировать</button>
+    <button class="go alt" id="watch" disabled>🔔 Мониторить</button>
   </div>
   <div class="hint" id="hint">Выбери параметры — можно один или несколько</div>
 </div>
@@ -367,6 +370,7 @@ function updateFooter() {
     ? `Выбрано параметров: ${filled}` + (brandInfo ? ` · у марки ${brandInfo.count.toLocaleString('ru')} объявлений` : '')
     : 'Выбери параметры — можно один или несколько';
   document.getElementById('go').disabled = filled === 0;
+  document.getElementById('watch').disabled = filled === 0;
 }
 
 function render() {
@@ -447,7 +451,7 @@ document.getElementById('reset').addEventListener('click', () => {
   render();
 });
 
-document.getElementById('go').addEventListener('click', () => {
+function send(action) {
   const filters = {...state[section]};
   if (section === 'parts' && filters.car_brand) {
     // машину фильтр запчастей принимает идентификаторами дерева каталога
@@ -465,10 +469,13 @@ document.getElementById('go').addEventListener('click', () => {
     delete filters.car_model;
     delete filters.car_generation;
   }
-  const payload = {section, filters};
+  const payload = {section, action, filters};
   if (tg) tg.sendData(JSON.stringify(payload));
   else alert(JSON.stringify(payload));
-});
+}
+
+document.getElementById('go').addEventListener('click', () => send('analyze'));
+document.getElementById('watch').addEventListener('click', () => send('monitor'));
 
 async function load() {
   const [auto, parts, brandsJson, modelsJson, citiesJson, carsJson] = await Promise.all([
