@@ -94,6 +94,7 @@
   </div>
   <button class="reset" id="reset">Сбросить</button>
   <div class="hint" id="hint">Выбери параметры — можно один или несколько</div>
+  <div class="hint" id="ver"></div>
 </div>
 
 <script>
@@ -478,6 +479,10 @@ function send(action) {
 
 document.getElementById('go').addEventListener('click', () => send('analyze'));
 document.getElementById('watch').addEventListener('click', () => send('monitor'));
+
+// Показываем версию из адреса: так видно, какая сборка открыта у человека.
+document.getElementById('ver').textContent =
+  'версия ' + (new URLSearchParams(location.search).get('v') || 'не указана');
 
 async function load() {
   const [auto, parts, brandsJson, modelsJson, citiesJson, carsJson] = await Promise.all([
