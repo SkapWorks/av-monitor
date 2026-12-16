@@ -416,8 +416,10 @@ function render() {
     });
     root.append(more, rest);
   }
-  fillCities();
+  // списки заполняем после вставки в страницу: до этого элементов в ней нет
+  fillModels();
   fillGenerations();
+  fillCities();
   updateFooter();
 }
 
