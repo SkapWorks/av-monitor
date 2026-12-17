@@ -384,7 +384,7 @@ function fillModels() {
   select.textContent = '';
   select.append(el('option', {value: '', text: brandId ? '— не выбрано —' : '— сначала выбери марку —'}));
   for (const m of list) {
-    select.append(el('option', {value: String(m.id), text: `${m.name} — ${m.count.toLocaleString('ru')}`}));
+    select.append(el('option', {value: String(m.id), text: m.name}));
   }
   select.disabled = !brandId;
   if (!brandId) delete state[section].model;
