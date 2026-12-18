@@ -533,6 +533,13 @@ async function load() {
   cities = citiesJson;
   partsCars = carsJson;
   loadState();
+  // кнопка «➕ Создать поиск» в боте открывает пустую форму — как «Новый поиск» в Kufar
+  if (new URLSearchParams(location.search).get('new') === '1') {
+    state.auto = {};
+    state.parts = {};
+    saveState();
+    try { localStorage.removeItem('av_section'); } catch (e) {}
+  }
   // открываем ту вкладку, которой пользовались в прошлый раз
   let start = 'auto';
   try { start = localStorage.getItem('av_section') || 'auto'; } catch (e) {}
